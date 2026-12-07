@@ -303,7 +303,7 @@
     resetReadouts();
     renderer.draw(0);
     if (broken) showOverlay('i-warn', 'Mất kết nối GPU', 'Hãy tải lại trang để kiểm tra tiếp');
-    else showOverlay('i-bolt', 'Sẵn sàng kiểm tra', 'Nhấn “Test Auto toàn màn hình”. Trang chờ máy đạt 60 FPS ổn định rồi mới bắt đầu đo 60 giây', { warn: true });
+    else showOverlay('i-bolt', 'Sẵn sàng kiểm tra', 'Nhấn “Bắt đầu” để vào toàn màn hình. Trang chờ máy đạt 60 FPS ổn định rồi mới đo 60 giây', { warn: true });
     updateButtons();
     keepAwake(false);
   }
@@ -632,7 +632,7 @@
     if (!resultImage) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(resultImage);
-    a.download = 'ket-qua-pixel-test.png';
+    a.download = 'ket-qua-html2ps.png';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -642,11 +642,11 @@
 
   async function share() {
     if (!result) return;
-    const text = `Pixel Screen Test Web (PSTW): ${intFmt.format(result.score)} điểm (${result.rank})\n` +
+    const text = `HTML2 Pixel Screen (HTML2PS): ${intFmt.format(result.score)} điểm (${result.rank})\n` +
       result.rows.map(([, label, value]) => `${label}: ${value}`).join('\n');
     try {
       if (navigator.share) {
-        const file = resultImage && new File([resultImage], 'ket-qua-pixel-test.png', { type: 'image/png' });
+        const file = resultImage && new File([resultImage], 'ket-qua-html2ps.png', { type: 'image/png' });
         if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], text });
         } else {
