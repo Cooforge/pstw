@@ -268,7 +268,7 @@
     const busy = S.mode === 'preparing' || S.mode === 'running' || S.mode === 'paused';
     const full = arena.classList.contains('fs');
     $('btnStart').disabled = S.mode === 'error' || (busy && full);
-    $('btnStart').querySelector('span').textContent = busy && !full ? 'Mở lại toàn màn hình' : 'Test Auto toàn màn hình';
+    $('btnStart').querySelector('span').textContent = busy && !full ? 'Mở lại toàn màn hình' : 'Bắt đầu';
     $('btnPause').disabled = !busy;
     $('btnExit').disabled = !full;
     const paused = S.mode === 'paused';
