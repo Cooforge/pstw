@@ -566,7 +566,7 @@
     x.textAlign = 'center';
     x.fillStyle = '#fff';
     x.font = font(700, 44);
-    x.fillText('Pixel Screen Test Web (PSTW)', 540, 120, 960);
+    x.fillText('HTML2 Pixel Screen (HTML2PS)', 540, 120, 960);
     x.font = font(400, 34);
     x.fillText('Test máy mạnh yếu × 60 giây', 540, 180);
     x.fillRect(90, 230, 900, 330);
