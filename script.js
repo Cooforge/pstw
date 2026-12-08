@@ -10,12 +10,14 @@
   const READY_MAX = 10000;     // chờ tối đa 10 giây, quá hạn thì dùng mức FPS cao nhất máy đạt được
   const STEP = 300;            // chu kỳ điều chỉnh số pixel (ms)
   const BUCKET = 500;          // chu kỳ lấy mẫu FPS (ms)
-  const CELL = 1;              // 1 "pixel" = đúng 1 điểm ảnh vật lý của màn hình (không gộp ô), giống nhau trên mọi máy
+  const CELL = 6;              // cạnh mỗi "Pixel" = 6 điểm ảnh vật lý của màn hình (ô vuông 6×6), cùng cỡ trên mọi máy
+  const SCORE_UNIT = 1e5;      // 1 điểm = 100.000 Pixel mỗi giây (ghi đúng như vậy trong phần hướng dẫn ở index.html)
   const CHUNK = 1 << 20;       // số điểm tối đa trong một lệnh vẽ
   const MAX_PIXELS = 2e9;      // trần kỹ thuật: chỉ số đỉnh WebGL là số nguyên 32 bit có dấu (tối đa 2.147.483.647), cao hơn mọi GPU hiện có
   const COLORS = ['#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#c0c0c0'];
 
-  // Thang xếp hạng 5 sao (điểm tối thiểu của mỗi mức)
+  // Thang xếp hạng 5 sao (điểm tối thiểu của mỗi mức). Mốc tính cho CELL = 6 và SCORE_UNIT = 1e5:
+  // đổi CELL thì phải đổi mốc theo (CELL / 6)² để cùng một máy vẫn ra cùng mức sao.
   const RANKS = [
     { min: 0, stars: 1 },
     { min: 100, stars: 2 },
@@ -94,9 +96,12 @@
     for (const name of ['uRes', 'uCols', 'uTotal', 'uStep', 'uSeed', 'uCell']) u[name] = gl.getUniformLocation(program, name);
     let seed = 1;
 
+    // Nhiều GPU chỉ cho điểm vẽ rất nhỏ: nếu không vẽ nổi ô CELL×CELL thì chuyển sang Canvas 2D (số vẫn đúng)
+    if (gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1] < CELL) throw new Error('Cỡ điểm tối đa của GPU nhỏ hơn ' + CELL);
+
     return {
       name: 'WebGL2',
-      base: 50000,   // bước tăng tải đầu tiên
+      base: 3000,    // bước tăng tải đầu tiên (số Pixel)
       resize(grid) {
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.uniform2f(u.uRes, canvas.width, canvas.height);
@@ -152,8 +157,12 @@
 
   function resizeCanvas() {
     const dpr = window.devicePixelRatio || 1;
-    const w = Math.max(1, Math.round(stage.clientWidth * dpr));
-    const h = Math.max(1, Math.round(stage.clientHeight * dpr));
+    // Vùng vẽ là bội số nguyên của CELL: mọi Pixel đều đủ CELL×CELL điểm ảnh, không ô nào bị cắt dở ở mép.
+    // Kích thước hiển thị đặt đúng w/dpr để 1 điểm của canvas ứng với đúng 1 điểm ảnh vật lý, không bị co giãn.
+    const w = Math.max(CELL, Math.floor(Math.round(stage.clientWidth * dpr) / CELL) * CELL);
+    const h = Math.max(CELL, Math.floor(Math.round(stage.clientHeight * dpr) / CELL) * CELL);
+    canvas.style.width = w / dpr + 'px';
+    canvas.style.height = h / dpr + 'px';
     if (canvas.width === w && canvas.height === h) return;
     canvas.width = w;
     canvas.height = h;
@@ -162,8 +171,8 @@
   }
 
   function applyGrid() {
-    const cols = Math.ceil(canvas.width / CELL);
-    const total = cols * Math.ceil(canvas.height / CELL);
+    const cols = canvas.width / CELL;              // chia hết, không làm tròn
+    const total = cols * (canvas.height / CELL);
     // Bước nhảy nguyên tố cùng nhau với tổng số ô để phủ đều, không tràn số 32 bit
     let step = Math.max(1, Math.min(7919, Math.floor(4294967295 / total)));
     while (gcd(step, total) !== 1) step--;
@@ -493,8 +502,8 @@
     const sd = Math.sqrt(samples.reduce((a, b) => a + (b - mean) ** 2, 0) / samples.length);
     const stability = Math.max(0, Math.min(100, 100 * (1 - sd / mean)));
     const perSecond = S.mPixels * 1000 / S.mTime;
-    // Điểm = triệu pixel (điểm ảnh thật) vẽ được mỗi giây × độ ổn định
-    const score = Math.round(perSecond / 1e6 * stability / 100);
+    // Điểm = số Pixel vẽ được mỗi giây ÷ SCORE_UNIT × độ ổn định
+    const score = Math.round(perSecond / SCORE_UNIT * stability / 100);
 
     let level = 0;
     RANKS.forEach((r, i) => { if (score >= r.min) level = i; });
@@ -502,7 +511,7 @@
 
     result = {
       score, stars, level,
-      note: `${renderer.name} • 1 pixel = 1 điểm ảnh vật lý • Điểm tính từ giây 10 đến 60`,
+      note: `${renderer.name} • 1 Pixel = ${CELL}×${CELL} điểm ảnh vật lý • Điểm tính từ giây 10 đến 60`,
       warn: S.reached ? '' : `Máy chưa đạt 60 FPS ổn định khi chờ (cao nhất ${decFmt.format(S.bestFps)} FPS) nên dùng mức này làm chuẩn.`,
       rows: [
         ['rTime', 'Tổng thời gian', decFmt.format(S.elapsed / 1000) + ' giây'],
@@ -747,6 +756,8 @@
   if (window.ResizeObserver) new ResizeObserver(resizeCanvas).observe(stage);
   window.addEventListener('resize', resizeCanvas);
 
+  $('cellSize').textContent = CELL + '×' + CELL;
+  $('cellArea').textContent = CELL * CELL;
   renderLadder('guideLadder', -1);
   canvas.width = canvas.height = 0;
   resizeCanvas();

@@ -91,9 +91,9 @@
     </section>
 
     <section class="guide">
-      <article><svg class="ico"><use href="#i-pixel"/></svg><h2>Pixel là gì ở đây?</h2><p>Trong bài test của HTML2PS (HTML2 Pixel Screen), 1 pixel là đúng 1 điểm ảnh vật lý của màn hình, được GPU tô một màu ngẫu nhiên ở mỗi khung hình. Số Pixel là số điểm ảnh được vẽ trong một khung. Khi đã phủ kín màn hình, các lớp mới vẽ chồng lên.</p></article>
+      <article><svg class="ico"><use href="#i-pixel"/></svg><h2>Pixel là gì ở đây?</h2><p>Trong bài test của HTML2PS (HTML2 Pixel Screen), mỗi Pixel là một ô vuông <b id="cellSize">6×6</b> điểm ảnh vật lý của màn hình (<b id="cellArea">36</b> điểm ảnh), cùng cỡ trên mọi máy và được GPU tô một màu ngẫu nhiên ở mỗi khung hình. Số Pixel là số ô được vẽ trong một khung. Khi đã phủ kín vùng vẽ, các lớp mới vẽ chồng lên.</p></article>
       <article><svg class="ico"><use href="#i-bolt"/></svg><h2>Tự động điều chỉnh</h2><p>Bấm Bắt đầu, trang chờ máy đạt 60 FPS ổn định (tối đa 10 giây) rồi mới bắt đầu từ 0 pixel. Máy còn dư sức thì tăng, tụt FPS thì giảm, giữ quanh 60 FPS.</p></article>
-      <article><svg class="ico"><use href="#i-trophy"/></svg><h2>Cách tính điểm</h2><p>Điểm = số triệu pixel vẽ được mỗi giây × độ ổn định FPS (%). Tính từ giây thứ 10 đến giây 60.</p></article>
+      <article><svg class="ico"><use href="#i-trophy"/></svg><h2>Cách tính điểm</h2><p>Điểm = số Pixel vẽ được mỗi giây ÷ 100.000 × độ ổn định FPS (%), nghĩa là 1 điểm = 100.000 Pixel mỗi giây. Tính từ giây thứ 10 đến giây 60.</p></article>
       <article class="wide"><svg class="ico"><use href="#i-star"/></svg><h2>Thang xếp hạng 5 sao</h2><ol class="ladder" id="guideLadder"></ol></article>
     </section>
   </main>
