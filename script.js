@@ -10,8 +10,9 @@
   const READY_MAX = 10000;     // chờ tối đa 10 giây, quá hạn thì dùng mức FPS cao nhất máy đạt được
   const STEP = 300;            // chu kỳ điều chỉnh số pixel (ms)
   const BUCKET = 500;          // chu kỳ lấy mẫu FPS (ms)
-  const CELL = 6;              // cạnh mỗi "pixel" (điểm ảnh vật lý), giống nhau trên mọi máy
+  const CELL = 1;              // 1 "pixel" = đúng 1 điểm ảnh vật lý của màn hình (không gộp ô), giống nhau trên mọi máy
   const CHUNK = 1 << 20;       // số điểm tối đa trong một lệnh vẽ
+  const MAX_PIXELS = 2e9;      // trần kỹ thuật: chỉ số đỉnh WebGL là số nguyên 32 bit có dấu (tối đa 2.147.483.647), cao hơn mọi GPU hiện có
   const COLORS = ['#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#c0c0c0'];
 
   // Thang xếp hạng 5 sao (điểm tối thiểu của mỗi mức)
@@ -95,6 +96,7 @@
 
     return {
       name: 'WebGL2',
+      base: 50000,   // bước tăng tải đầu tiên
       resize(grid) {
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.uniform2f(u.uRes, canvas.width, canvas.height);
@@ -121,6 +123,7 @@
     let seed = 2463534242;
     return {
       name: 'Canvas 2D',
+      base: 1500,    // vẽ bằng CPU nên bắt đầu nhẹ hơn
       resize(g) { grid = g; },
       draw(count) {
         ctx.fillStyle = '#000';
@@ -211,7 +214,7 @@
       winTime: 0, winFrames: 0,
       bucketTime: 0, bucketFrames: 0, buckets: [],
       mTime: 0, mFrames: 0, mPixels: 0,
-      emaMs: 0, shownFps: 0, textClock: 0
+      rateDts: [], rateSum: 0, shownFps: 0, textClock: 0
     };
   }
 
@@ -233,15 +236,17 @@
   }
 
   function updateRateText(dt) {
-    // Làm mượt theo thời gian để số FPS và ms không giật
-    S.emaMs = S.emaMs ? S.emaMs + (dt - S.emaMs) * (1 - Math.exp(-dt / 500)) : dt;
+    // Cửa sổ trượt 1 giây, không làm mượt: ms/khung = tổng thời gian ÷ số khung, FPS = 1000 ÷ ms/khung
+    S.rateDts.push(dt);
+    S.rateSum += dt;
+    while (S.rateDts.length > 1 && S.rateSum - S.rateDts[0] >= 1000) S.rateSum -= S.rateDts.shift();
     S.textClock += dt;
     if (S.textClock < 200) return;
     S.textClock = 0;
-    const fps = 1000 / S.emaMs;
-    if (Math.abs(fps - S.shownFps) >= 0.7) S.shownFps = Math.round(fps);
+    const ms = S.rateSum / S.rateDts.length;
+    S.shownFps = Math.round(1000 / ms);
     setText('vFps', intFmt.format(S.shownFps));
-    setText('vMs', decFmt.format(S.emaMs));
+    setText('vMs', decFmt.format(ms));
     if (S.mode === 'preparing') setText('overlayText', waitText());
   }
 
@@ -339,12 +344,19 @@
     rafId = requestAnimationFrame(frame);
   }
 
+  // Vẽ khung mới và ghi nhận đúng số pixel vừa vẽ (số hiển thị = số đã vẽ)
+  function drawNow() {
+    const n = Math.round(S.drawn);
+    renderer.draw(n);
+    if (n > S.max) S.max = n;
+  }
+
   function frame(now) {
     if (S.mode !== 'preparing' && S.mode !== 'running') return;
     rafId = requestAnimationFrame(frame);
     if (S.last === null) {
       S.last = now;
-      renderer.draw(Math.round(S.drawn));
+      drawNow();
       return;
     }
     const dt = now - S.last;
@@ -363,7 +375,7 @@
       return;
     }
     control(dt);
-    renderer.draw(Math.round(S.drawn));
+    drawNow();
     renderHud();
   }
 
@@ -407,7 +419,6 @@
     S.elapsed += dt;
     const count = Math.round(S.drawn);
     S.area += count * dt;
-    S.max = Math.max(S.max, count);
 
     if (from < WARMUP) return;
     S.mTime += dt;
@@ -438,6 +449,7 @@
       adjust(avg);
     }
 
+    S.goal = Math.min(S.goal, MAX_PIXELS);
     S.drawn += (S.goal - S.drawn) * (1 - Math.exp(-Math.min(dt, 100) / 140));
   }
 
@@ -459,7 +471,7 @@
     if (S.goal > S.ceiling * 1.1) S.ceiling = Infinity;
     const near = S.ceiling * 0.92;
     if (S.ceiling === Infinity) {
-      S.goal = S.goal * 1.2 + (S.goal < 50000 ? 3000 : 0);   // còn dư sức: tăng nhanh
+      S.goal = S.goal * 1.3 + (S.goal < renderer.base * 4 ? renderer.base : 0);   // còn dư sức: tăng nhanh
     } else if (S.goal < near) {
       S.goal = Math.min(near, S.goal * 1.12 + 100);
     } else {
@@ -481,7 +493,8 @@
     const sd = Math.sqrt(samples.reduce((a, b) => a + (b - mean) ** 2, 0) / samples.length);
     const stability = Math.max(0, Math.min(100, 100 * (1 - sd / mean)));
     const perSecond = S.mPixels * 1000 / S.mTime;
-    const score = Math.round(perSecond / 1e6 * 10 * stability / 100);
+    // Điểm = triệu pixel (điểm ảnh thật) vẽ được mỗi giây × độ ổn định
+    const score = Math.round(perSecond / 1e6 * stability / 100);
 
     let level = 0;
     RANKS.forEach((r, i) => { if (score >= r.min) level = i; });
@@ -489,7 +502,7 @@
 
     result = {
       score, rank, stars, level,
-      note: `Chế độ vẽ: ${renderer.name} • FPS và điểm tính từ giây 10 đến giây 60`,
+      note: `${renderer.name} • 1 pixel = 1 điểm ảnh vật lý • Điểm tính từ giây 10 đến 60`,
       warn: S.reached ? '' : `Máy chưa đạt 60 FPS ổn định khi chờ (cao nhất ${decFmt.format(S.bestFps)} FPS) nên dùng mức này làm chuẩn.`,
       rows: [
         ['rTime', 'Tổng thời gian', decFmt.format(S.elapsed / 1000) + ' giây'],
