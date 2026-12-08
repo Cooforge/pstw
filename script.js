@@ -17,11 +17,11 @@
 
   // Thang xếp hạng 5 sao (điểm tối thiểu của mỗi mức)
   const RANKS = [
-    { min: 0, name: 'Yếu', stars: 1 },
-    { min: 100, name: 'Trung bình', stars: 2 },
-    { min: 400, name: 'Khá', stars: 3 },
-    { min: 1200, name: 'Mạnh', stars: 4 },
-    { min: 3000, name: 'Rất mạnh', stars: 5 }
+    { min: 0, stars: 1 },
+    { min: 100, stars: 2 },
+    { min: 400, stars: 3 },
+    { min: 1200, stars: 4 },
+    { min: 3000, stars: 5 }
   ];
 
   const $ = (id) => document.getElementById(id);
@@ -185,7 +185,7 @@
     $(id).innerHTML = RANKS.map((r, i) =>
       `<li${i === active ? ' class="on" aria-current="true"' : ''}>` +
       `<span class="lvStars" aria-label="${r.stars} sao">${starsHtml(r.stars)}</span>` +
-      `<b>${r.name}</b>${i === active ? '<em class="lvTag">Của bạn</em>' : ''}` +
+      `${i === active ? '<em class="lvTag">Của bạn</em>' : ''}` +
       `<small>${rangeText(i)}</small></li>`).join('');
   }
 
@@ -498,10 +498,10 @@
 
     let level = 0;
     RANKS.forEach((r, i) => { if (score >= r.min) level = i; });
-    const { name: rank, stars } = RANKS[level];
+    const { stars } = RANKS[level];
 
     result = {
-      score, rank, stars, level,
+      score, stars, level,
       note: `${renderer.name} • 1 pixel = 1 điểm ảnh vật lý • Điểm tính từ giây 10 đến 60`,
       warn: S.reached ? '' : `Máy chưa đạt 60 FPS ổn định khi chờ (cao nhất ${decFmt.format(S.bestFps)} FPS) nên dùng mức này làm chuẩn.`,
       rows: [
@@ -517,14 +517,13 @@
     };
 
     $('rScore').textContent = intFmt.format(score);
-    $('rRank').textContent = 'Thiết bị: ' + rank;
     $('rStars').innerHTML = starsHtml(stars);
     renderLadder('rLadder', level);
     for (const [id, , value] of result.rows) $(id).textContent = value;
     $('rNote').textContent = result.note + (result.warn ? '\n' + result.warn : '');
     buildImage(result);
 
-    showOverlay('i-trophy', 'Hoàn thành!', `Tổng điểm: ${intFmt.format(score)} – ${rank}`, { showButton: true });
+    showOverlay('i-trophy', 'Hoàn thành!', `Tổng điểm: ${intFmt.format(score)}`, { showButton: true });
     exitFullscreen();
     updateButtons();
     keepAwake(false);
@@ -588,9 +587,7 @@
     x.fillText('Tổng điểm', 540, 285);
     x.font = font(800, 130);
     x.fillText(intFmt.format(data.score), 540, 400, 860);
-    x.font = font(800, 54);
-    x.fillText('Thiết bị: ' + data.rank, 540, 468, 860);
-    drawStars(x, 540, 515, 20, 54, data.stars, '#000');
+    drawStars(x, 540, 484, 24, 62, data.stars, '#000');
     x.fillStyle = '#fff';
     data.rows.forEach(([, label, value], i) => {
       const y = 625 + i * 78;
@@ -621,17 +618,14 @@
       drawStars(x, 140, top + 38, 16, 42, r.stars, ink, true);
       x.fillStyle = ink;
       x.textAlign = 'left';
-      x.font = font(700, 36);
-      x.fillText(r.name, 340, top + 49, 220);
       if (on) {
-        const nameW = Math.min(220, x.measureText(r.name).width);
-        x.font = font(700, 24);
-        x.fillText('◄ Của bạn', 340 + nameW + 14, top + 48, 150);
+        x.font = font(700, 30);
+        x.fillText('◄ Của bạn', 350, top + 49, 220);
       }
       x.textAlign = 'right';
-      x.font = font(400, 25);
+      x.font = font(400, 30);
       x.fillStyle = on ? '#000' : '#aaa';
-      x.fillText(rangeText(i), 965, top + 48, 240);
+      x.fillText(rangeText(i), 965, top + 50, 460);
     });
     x.textAlign = 'center';
     x.fillStyle = '#fff';
@@ -655,7 +649,7 @@
 
   async function share() {
     if (!result) return;
-    const text = `HTML2 Pixel Screen (HTML2PS): ${intFmt.format(result.score)} điểm (${result.rank})\n` +
+    const text = `HTML2 Pixel Screen (HTML2PS): ${intFmt.format(result.score)} điểm\n` +
       result.rows.map(([, label, value]) => `${label}: ${value}`).join('\n');
     try {
       if (navigator.share) {
